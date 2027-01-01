@@ -36,13 +36,30 @@ struct ExpenseEditorView: View {
                 }
 
                 Section {
-                    HStack {
-                        Button("Chọn tất cả") {
+                    // ✅ FIX: dùng .buttonStyle(.borderless) cho từng button
+                    // để SwiftUI List không gộp chung tap area
+                    HStack(spacing: 12) {
+                        Button {
                             selectedMemberIDs = Set(members.map { $0.id })
+                        } label: {
+                            Label("Chọn tất cả", systemImage: "checkmark.circle.fill")
+                                .font(.subheadline)
                         }
+                        .buttonStyle(.borderless)
+                        .tint(.blue)
+
                         Spacer()
-                        Button("Bỏ chọn") { selectedMemberIDs = [] }
+
+                        Button {
+                            selectedMemberIDs = []
+                        } label: {
+                            Label("Bỏ chọn", systemImage: "xmark.circle")
+                                .font(.subheadline)
+                        }
+                        .buttonStyle(.borderless)
+                        .tint(.red)
                     }
+
                     ForEach(members) { m in
                         Button {
                             if selectedMemberIDs.contains(m.id) {
@@ -52,13 +69,19 @@ struct ExpenseEditorView: View {
                             }
                         } label: {
                             HStack {
-                                Image(systemName: selectedMemberIDs.contains(m.id) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundColor(selectedMemberIDs.contains(m.id) ? .blue : .secondary)
+                                Image(systemName: selectedMemberIDs.contains(m.id)
+                                      ? "checkmark.circle.fill" : "circle")
+                                    .foregroundColor(selectedMemberIDs.contains(m.id)
+                                                     ? .blue : .secondary)
+                                    .imageScale(.large)
                                 Text(m.name)
                                 if m.isLeader {
-                                    Text("(Trưởng nhóm)").font(.caption).foregroundColor(.blue)
+                                    Text("(Trưởng nhóm)")
+                                        .font(.caption).foregroundColor(.blue)
                                 }
+                                Spacer()
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -66,7 +89,10 @@ struct ExpenseEditorView: View {
                     Text("Người phải chia (\(selectedMemberIDs.count) người)")
                 } footer: {
                     if amount > 0 && !selectedMemberIDs.isEmpty {
-                        let (per, rem) = DataService.splitEvenly(total: amount, count: selectedMemberIDs.count)
+                        let (per, rem) = DataService.splitEvenly(
+                            total: amount,
+                            count: selectedMemberIDs.count
+                        )
                         Text("Mỗi người: \(Formatters.currency(per)) • Dư \(rem) đồng (người cuối chịu)")
                             .foregroundColor(.secondary)
                     }
@@ -105,21 +131,15 @@ struct ExpenseEditorView: View {
         let (per, rem) = DataService.splitEvenly(total: amount, count: count)
 
         if let existing = editing {
-            // Cảnh báo nếu số tiền/người thay đổi
-            if existing.amount != amount || existing.shares.count != count {
-                // Tiến hành luôn, nhưng hiển thị alert sau khi lưu (đã có warning ở nút)
-            }
             existing.date = date
             existing.amount = amount
             existing.memo = memo
             existing.categoryID = selectedCategory?.id
             existing.categoryName = selectedCategory?.name ?? "Khác"
-            // Xoá share cũ
             for s in existing.shares {
                 ctx.delete(s)
             }
             existing.shares.removeAll()
-            // Tạo share mới
             for (i, m) in participants.enumerated() {
                 let amt = i == count - 1 ? per + rem : per
                 let s = ExpenseShare(member: m, amount: amt)
