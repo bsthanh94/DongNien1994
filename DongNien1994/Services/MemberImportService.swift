@@ -10,7 +10,10 @@ enum MemberImportService {
             throw NSError(domain: "Import", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Không mở được file Excel"])
         }
-        let shared = try file.parseSharedStrings()
+
+        // ✅ FIX: parseSharedStrings() trả về optional — dùng try? và giữ kiểu SharedStrings?
+        let sharedStrings: SharedStrings? = try? file.parseSharedStrings()
+
         let paths = try file.parseWorksheetPaths()
         guard let firstPath = paths.first else { return [] }
         let worksheet = try file.parseWorksheet(at: firstPath)
@@ -18,13 +21,16 @@ enum MemberImportService {
 
         var results: [(String, String, String)] = []
         for (idx, row) in rows.enumerated() {
-            if idx == 0 { continue }
+            if idx == 0 { continue } // bỏ header
+
             var name = ""
             var phone = ""
             var note = ""
+
             for cell in row.cells {
                 let col = cell.reference.column.value
-                let s = cell.stringValue(shared) ?? ""
+                // ✅ stringValue nhận SharedStrings? — truyền thẳng sharedStrings
+                let s = cell.stringValue(sharedStrings) ?? ""
                 switch col {
                 case "A": name = s
                 case "B": phone = s
@@ -32,8 +38,10 @@ enum MemberImportService {
                 default: break
                 }
             }
-            if !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                results.append((name, phone, note))
+
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                results.append((trimmed, phone, note))
             }
         }
         return results
