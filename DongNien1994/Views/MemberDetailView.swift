@@ -7,6 +7,8 @@ struct MemberDetailView: View {
 
     @State private var showReceiptEditor = false
     @State private var editingReceipt: Receipt?
+    @State private var pendingDeleteReceipt: Receipt?
+    @State private var showDeleteReceiptConfirm = false
 
     var body: some View {
         List {
@@ -71,12 +73,24 @@ struct MemberDetailView: View {
                                 Spacer()
                                 Text(Formatters.currency(r.amount)).foregroundColor(.green)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                    }
-                    .onDelete { idx in
-                        for i in idx { ctx.delete(member.receipts[i]) }
-                        try? ctx.save()
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                pendingDeleteReceipt = r
+                                showDeleteReceiptConfirm = true
+                            } label: {
+                                Label("Xoá", systemImage: "trash")
+                            }
+                            Button {
+                                editingReceipt = r
+                                showReceiptEditor = true
+                            } label: {
+                                Label("Sửa", systemImage: "pencil")
+                            }
+                            .tint(.blue)
+                        }
                     }
                 }
                 Button {
@@ -88,6 +102,20 @@ struct MemberDetailView: View {
         .navigationTitle(member.name)
         .sheet(isPresented: $showReceiptEditor) {
             ReceiptEditorView(member: member, editing: editingReceipt)
+        }
+        .confirmationDialog(
+            "Xoá khoản thu?",
+            isPresented: $showDeleteReceiptConfirm,
+            titleVisibility: .visible,
+            presenting: pendingDeleteReceipt
+        ) { r in
+            Button("Xoá", role: .destructive) {
+                ctx.delete(r)
+                try? ctx.save()
+            }
+            Button("Huỷ", role: .cancel) { }
+        } message: { r in
+            Text("Khoản thu \(Formatters.currency(r.amount)) ngày \(Formatters.date(r.date)) sẽ bị xoá vĩnh viễn.")
         }
     }
 }
