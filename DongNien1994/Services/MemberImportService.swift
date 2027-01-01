@@ -11,8 +11,14 @@ enum MemberImportService {
                           userInfo: [NSLocalizedDescriptionKey: "Không mở được file Excel"])
         }
 
-        // ✅ FIX: parseSharedStrings() trả về optional — dùng try? và giữ kiểu SharedStrings?
-        let sharedStrings: SharedStrings? = try? file.parseSharedStrings()
+        // ✅ FIX: parseSharedStrings() -> SharedStrings? (throws)
+        //    Dùng do/catch thay vì try? để giữ đúng kiểu đơn optional.
+        let sharedStrings: SharedStrings?
+        do {
+            sharedStrings = try file.parseSharedStrings()
+        } catch {
+            sharedStrings = nil
+        }
 
         let paths = try file.parseWorksheetPaths()
         guard let firstPath = paths.first else { return [] }
@@ -21,7 +27,7 @@ enum MemberImportService {
 
         var results: [(String, String, String)] = []
         for (idx, row) in rows.enumerated() {
-            if idx == 0 { continue } // bỏ header
+            if idx == 0 { continue }
 
             var name = ""
             var phone = ""
@@ -29,8 +35,21 @@ enum MemberImportService {
 
             for cell in row.cells {
                 let col = cell.reference.column.value
-                // ✅ stringValue nhận SharedStrings? — truyền thẳng sharedStrings
-                let s = cell.stringValue(sharedStrings) ?? ""
+                let s: String
+
+                // ✅ FIX: unwrap sharedStrings -> truyền SharedStrings (non-optional)
+                if let shared = sharedStrings {
+                    s = cell.stringValue(shared)           // shared: SharedStrings ✅
+                        ?? cell.inlineString?.text          // fallback nếu là inline string
+                        ?? cell.value                       // fallback cuối (number/raw)
+                        ?? ""
+                } else {
+                    // File không có sharedStrings.xml — đọc inline string hoặc raw value
+                    s = cell.inlineString?.text
+                        ?? cell.value
+                        ?? ""
+                }
+
                 switch col {
                 case "A": name = s
                 case "B": phone = s
