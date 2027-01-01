@@ -4,8 +4,11 @@ import SwiftData
 struct ExpensesView: View {
     @Environment(\.modelContext) private var ctx
     @Query(sort: \Expense.date, order: .reverse) private var expenses: [Expense]
+
     @State private var showEditor = false
     @State private var editing: Expense?
+    @State private var pendingDelete: Expense?
+    @State private var showDeleteConfirm = false
 
     var grouped: [(Date, [Expense])] {
         let g = Dictionary(grouping: expenses) {
@@ -34,12 +37,24 @@ struct ExpensesView: View {
                                     Text(Formatters.currency(e.amount))
                                         .foregroundColor(.red)
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                        }
-                        .onDelete { idx in
-                            for i in idx { ctx.delete(list[i]) }
-                            try? ctx.save()
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    pendingDelete = e
+                                    showDeleteConfirm = true
+                                } label: {
+                                    Label("Xoá", systemImage: "trash")
+                                }
+                                Button {
+                                    editing = e
+                                    showEditor = true
+                                } label: {
+                                    Label("Sửa", systemImage: "pencil")
+                                }
+                                .tint(.blue)
+                            }
                         }
                     } header: {
                         HStack {
@@ -62,6 +77,20 @@ struct ExpensesView: View {
             }
             .sheet(isPresented: $showEditor) {
                 ExpenseEditorView(editing: editing)
+            }
+            .confirmationDialog(
+                "Xoá khoản chi?",
+                isPresented: $showDeleteConfirm,
+                titleVisibility: .visible,
+                presenting: pendingDelete
+            ) { e in
+                Button("Xoá", role: .destructive) {
+                    ctx.delete(e)
+                    try? ctx.save()
+                }
+                Button("Huỷ", role: .cancel) { }
+            } message: { e in
+                Text("Khoản chi \"\(e.memo)\" (\(Formatters.currency(e.amount))) sẽ bị xoá vĩnh viễn.")
             }
         }
     }
